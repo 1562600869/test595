@@ -1,0 +1,395 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>心率区间训练计算器</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+    background: linear-gradient(135deg, #1a1f3a 0%, #2d1b3d 100%);
+    min-height: 100vh;
+    color: #eee;
+    padding: 24px;
+  }
+  .container {
+    max-width: 960px;
+    margin: 0 auto;
+  }
+  h1 {
+    font-size: 28px;
+    text-align: center;
+    margin-bottom: 8px;
+    background: linear-gradient(90deg, #ff6b6b, #ffd93d, #6bcb77, #4d96ff, #c56cf0);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+  .subtitle {
+    text-align: center;
+    color: #aaa;
+    margin-bottom: 28px;
+    font-size: 14px;
+  }
+  .panel {
+    background: rgba(255,255,255,0.05);
+    border: 1px solid rgba(255,255,255,0.1);
+    border-radius: 14px;
+    padding: 20px;
+    backdrop-filter: blur(8px);
+  }
+  .inputs {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 16px;
+    margin-bottom: 20px;
+  }
+  .field label {
+    display: block;
+    font-size: 13px;
+    color: #bbb;
+    margin-bottom: 6px;
+  }
+  .field input {
+    width: 100%;
+    padding: 10px 12px;
+    font-size: 16px;
+    border-radius: 8px;
+    border: 1px solid rgba(255,255,255,0.2);
+    background: rgba(0,0,0,0.25);
+    color: #fff;
+    outline: none;
+    transition: border-color 0.2s;
+  }
+  .field input:focus {
+    border-color: #4d96ff;
+  }
+  .max-hr {
+    display: inline-block;
+    padding: 6px 12px;
+    background: rgba(77, 150, 255, 0.2);
+    border-radius: 6px;
+    font-size: 14px;
+    margin-bottom: 16px;
+  }
+  .max-hr strong {
+    color: #4d96ff;
+    font-size: 18px;
+  }
+  .main {
+    display: grid;
+    grid-template-columns: 120px 1fr;
+    gap: 20px;
+    align-items: start;
+  }
+  @media (max-width: 640px) {
+    .main { grid-template-columns: 90px 1fr; gap: 12px; }
+  }
+  .canvas-wrap {
+    position: sticky;
+    top: 0;
+  }
+  canvas {
+    display: block;
+    border-radius: 10px;
+    background: rgba(0,0,0,0.3);
+    width: 100%;
+    height: auto;
+  }
+  .zones {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .zone-card {
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    gap: 12px;
+    align-items: center;
+    padding: 12px 14px;
+    border-radius: 10px;
+    background: rgba(255,255,255,0.04);
+    border: 1px solid rgba(255,255,255,0.08);
+    transition: all 0.25s;
+  }
+  .zone-card.active {
+    transform: translateX(4px);
+    box-shadow: 0 0 0 2px var(--zone-color), 0 8px 24px rgba(0,0,0,0.3);
+    background: rgba(255,255,255,0.08);
+  }
+  .zone-tag {
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 700;
+    font-size: 16px;
+    color: #111;
+  }
+  .zone-info .name {
+    font-size: 15px;
+    font-weight: 600;
+  }
+  .zone-info .desc {
+    font-size: 12px;
+    color: #aaa;
+    margin-top: 2px;
+  }
+  .zone-bpm {
+    font-size: 14px;
+    color: #ddd;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+  }
+  .zone-bpm .range {
+    font-weight: 700;
+    font-size: 16px;
+  }
+  .zone-bpm .pct {
+    font-size: 11px;
+    color: #888;
+  }
+  .current-display {
+    margin-top: 20px;
+    padding: 16px;
+    background: rgba(255,255,255,0.06);
+    border-radius: 10px;
+    text-align: center;
+    min-height: 60px;
+  }
+  .current-display .label {
+    font-size: 13px;
+    color: #aaa;
+  }
+  .current-display .value {
+    font-size: 22px;
+    font-weight: 700;
+    margin-top: 4px;
+  }
+  .tip {
+    font-size: 12px;
+    color: #888;
+    text-align: center;
+    margin-top: 20px;
+  }
+</style>
+</head>
+<body>
+<div class="container">
+  <h1>心率区间训练计算器</h1>
+  <p class="subtitle">根据年龄自动计算最大心率与五区间，助力跑步与健身训练</p>
+
+  <div class="panel">
+    <div class="inputs">
+      <div class="field">
+        <label for="age">年龄</label>
+        <input type="number" id="age" value="30" min="10" max="100" />
+      </div>
+      <div class="field">
+        <label for="currentHr">当前心率 (BPM)</label>
+        <input type="number" id="currentHr" value="" min="30" max="240" placeholder="实时/佩戴设备读数" />
+      </div>
+    </div>
+
+    <div class="max-hr">最大心率 (MHR) = 220 − 年龄 = <strong id="mhrValue">190</strong> BPM</div>
+
+    <div class="main">
+      <div class="canvas-wrap">
+        <canvas id="bar" width="120" height="520"></canvas>
+      </div>
+      <div class="zones" id="zones"></div>
+    </div>
+
+    <div class="current-display" id="currentDisplay">
+      <div class="label">当前区间</div>
+      <div class="value" id="currentValue">请输入当前心率</div>
+    </div>
+  </div>
+
+  <p class="tip">数据仅供训练参考，身体有不适请及时停止并咨询专业人士。</p>
+</div>
+
+<script>
+(function() {
+  const ZONES = [
+    { key: 1, name: '热身',    desc: '恢复与放松',         pctMin: 0.50, pctMax: 0.60, color: '#6bcb77' },
+    { key: 2, name: '燃脂',    desc: '脂肪燃烧为主',       pctMin: 0.60, pctMax: 0.70, color: '#ffd93d' },
+    { key: 3, name: '有氧',    desc: '提升心肺耐力',       pctMin: 0.70, pctMax: 0.80, color: '#4d96ff' },
+    { key: 4, name: '无氧',    desc: '提高乳酸阈值',       pctMin: 0.80, pctMax: 0.90, color: '#ff9f43' },
+    { key: 5, name: '最大强度', desc: '极限冲刺训练',       pctMin: 0.90, pctMax: 1.00, color: '#ff4d6d' }
+  ];
+
+  const ageInput = document.getElementById('age');
+  const hrInput = document.getElementById('currentHr');
+  const mhrValue = document.getElementById('mhrValue');
+  const zonesEl = document.getElementById('zones');
+  const currentValue = document.getElementById('currentValue');
+  const canvas = document.getElementById('bar');
+  const ctx = canvas.getContext('2d');
+
+  function calcZones(mhr) {
+    return ZONES.map(z => ({
+      ...z,
+      bpmMin: Math.round(mhr * z.pctMin),
+      bpmMax: Math.round(mhr * z.pctMax)
+    }));
+  }
+
+  function renderZones(zones, activeKey) {
+    zonesEl.innerHTML = '';
+    zones.forEach(z => {
+      const card = document.createElement('div');
+      card.className = 'zone-card' + (z.key === activeKey ? ' active' : '');
+      card.style.setProperty('--zone-color', z.color);
+      card.innerHTML = `
+        <div class="zone-tag" style="background:${z.color}">Z${z.key}</div>
+        <div class="zone-info">
+          <div class="name">${z.name}</div>
+          <div class="desc">${z.desc}</div>
+        </div>
+        <div class="zone-bpm">
+          <div class="range">${z.bpmMin}–${z.bpmMax}</div>
+          <div class="pct">${Math.round(z.pctMin*100)}%–${Math.round(z.pctMax*100)}%</div>
+        </div>
+      `;
+      zonesEl.appendChild(card);
+    });
+  }
+
+  function drawBar(zones, currentHr, mhr) {
+    const W = canvas.width;
+    const H = canvas.height;
+    const padTop = 20, padBottom = 20;
+    const barX = 20;
+    const barW = W - 40;
+    const barH = H - padTop - padBottom;
+
+    ctx.clearRect(0, 0, W, H);
+
+    let y = padTop;
+    zones.forEach(z => {
+      const h = barH * (z.pctMax - z.pctMin);
+      const grd = ctx.createLinearGradient(0, y, 0, y + h);
+      grd.addColorStop(0, z.color);
+      grd.addColorStop(1, shade(z.color, -20));
+      ctx.fillStyle = grd;
+      roundRect(ctx, barX, y, barW, h, 6, true, false);
+      ctx.fillStyle = '#111';
+      ctx.font = 'bold 11px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('Z' + z.key, barX + barW / 2, y + h / 2);
+      y += h;
+    });
+
+    ctx.fillStyle = '#ccc';
+    ctx.font = '10px sans-serif';
+    ctx.textAlign = 'right';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(mhr + '', barX - 4, padTop);
+    ctx.fillText(Math.round(mhr * 0.5) + '', barX - 4, padTop + barH);
+
+    const hr = parseInt(currentHr);
+    if (isNaN(hr)) {
+      return;
+    }
+    if (hr > 0) {
+      const minHr = mhr * 0.5;
+      const maxHr = mhr;
+      let t = (hr - minHr) / (maxHr - minHr);
+      t = Math.max(0, Math.min(1, t));
+      const markerY = padTop + barH * (1 - t);
+
+      ctx.strokeStyle = '#fff';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(barX - 6, markerY);
+      ctx.lineTo(barX + barW + 6, markerY);
+      ctx.stroke();
+
+      ctx.fillStyle = '#fff';
+      ctx.beginPath();
+      ctx.arc(barX + barW + 8, markerY, 4, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.font = 'bold 12px sans-serif';
+      ctx.textAlign = 'left';
+      ctx.fillText(hr + ' BPM', barX + barW + 16, markerY);
+    }
+  }
+
+  function roundRect(ctx, x, y, w, h, r, fill, stroke) {
+    if (w < 2 * r) r = w / 2;
+    if (h < 2 * r) r = h / 2;
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.arcTo(x + w, y,     x + w, y + h, r);
+    ctx.arcTo(x + w, y + h, x,     y + h, r);
+    ctx.arcTo(x,     y + h, x,     y,     r);
+    ctx.arcTo(x,     y,     x + w, y,     r);
+    ctx.closePath();
+    if (fill) ctx.fill();
+    if (stroke) ctx.stroke();
+  }
+
+  function shade(hex, percent) {
+    const f = parseInt(hex.slice(1), 16);
+    const t = percent < 0 ? 0 : 255;
+    const p = Math.abs(percent) / 100;
+    const R = f >> 16, G = (f >> 8) & 0xff, B = f & 0xff;
+    const nr = Math.round((t - R) * p) + R;
+    const ng = Math.round((t - G) * p) + G;
+    const nb = Math.round((t - B) * p) + B;
+    return '#' + (0x1000000 + nr * 0x10000 + ng * 0x100 + nb).toString(16).slice(1);
+  }
+
+  function findZone(zones, hr) {
+    for (const z of zones) {
+      if (hr >= z.bpmMin && hr <= z.bpmMax) return z;
+      if (z.key === 1 && hr < z.bpmMin) return null;
+    }
+    return null;
+  }
+
+  function updateChart() {
+    const age = parseInt(ageInput.value, 10);
+    const mhr = isNaN(age) ? 0 : 220 - age;
+    mhrValue.textContent = mhr || '—';
+
+    const zones = mhr > 0 ? calcZones(mhr) : ZONES.map(z => ({ ...z, bpmMin: 0, bpmMax: 0 }));
+
+    const hr = parseInt(hrInput.value);
+    if (isNaN(hr)) {
+      renderZones(zones, null);
+      drawBar(zones, null, mhr);
+      currentValue.textContent = '请输入当前心率';
+      currentValue.style.color = '';
+      return;
+    }
+    const activeZone = (mhr > 0) ? findZone(zones, hr) : null;
+
+    renderZones(zones, activeZone ? activeZone.key : null);
+    drawBar(zones, hr, mhr);
+
+    if (activeZone) {
+      currentValue.innerHTML = `<span style="color:${activeZone.color}">Z${activeZone.key} · ${activeZone.name}</span> (${activeZone.desc})`;
+    } else if (mhr > 0) {
+      currentValue.textContent = '当前心率不在训练区间内';
+      currentValue.style.color = '#888';
+    } else {
+      currentValue.textContent = '请输入当前心率';
+      currentValue.style.color = '';
+    }
+  }
+
+  ageInput.addEventListener('input', updateChart);
+  hrInput.addEventListener('input', updateChart);
+
+  updateChart();
+})();
+</script>
+</body>
+</html>
